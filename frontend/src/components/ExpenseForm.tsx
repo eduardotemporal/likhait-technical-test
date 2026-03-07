@@ -7,6 +7,7 @@ import { ExpenseFormData } from "../types";
 import { EXPENSE_CATEGORIES } from "../constants/categories";
 import { TextField, SelectBox, Button } from "../vibes";
 import { useExpenseForm } from "../hooks/useExpenseForm";
+import { createCategory, fetchCategories } from "../services/api";
 
 interface ExpenseFormProps {
   initialData?: Partial<ExpenseFormData>;
@@ -21,11 +22,29 @@ export function ExpenseForm({
   onCancel,
   submitLabel = "Add Expense",
 }: ExpenseFormProps) {
+
   const { formData, errors, isSubmitting, handleChange, handleSubmit } =
     useExpenseForm({
       initialData,
       onSubmit,
     });
+
+  const [categories, setCategories] = React.useState<string[]>([]);
+
+  React.useEffect(() => {
+    async function loadCategories() {
+      try {
+        const data = await fetchCategories();
+        setCategories(data.map((c) => c.name));
+      } catch (err) {
+        console.error("Failed to load categories", err);
+      }
+    }
+
+    loadCategories();
+  }, []);
+
+
 
   const formStyle: React.CSSProperties = {
     display: "flex",
@@ -39,10 +58,19 @@ export function ExpenseForm({
     marginTop: "0.5rem",
   };
 
-  const categoryOptions = EXPENSE_CATEGORIES.map((category) => ({
+
+
+  const sortedCategories = [...categories].sort((a, b) => {
+    if (a === "Other") return 1;
+    if (b === "Other") return -1;
+    return a.localeCompare(b);
+  });
+
+  const categoryOptions = sortedCategories.map((category) => ({
     value: category,
     label: category,
   }));
+
 
   return (
     <form onSubmit={handleSubmit} style={formStyle}>
@@ -78,6 +106,31 @@ export function ExpenseForm({
         fullWidth
         required
       />
+      <Button
+        type="button"
+        variant="secondary"
+        onClick={async () => {
+          const name = prompt("Enter new category")?.trim();
+
+          if (!name) return;
+
+          if (categories.some((c) => c.toLowerCase() === name.toLowerCase())) {
+            alert("Category already exists");
+            return;
+          }
+
+          try {
+            const newCategory = await createCategory(name);
+
+            setCategories((prev) => [...prev, newCategory.name]);
+            handleChange("category", newCategory.name);
+          } catch (err: any) {
+            alert(err.message);
+          }
+        }}
+      >
+        Add Category
+      </Button>
 
       <TextField
         label="Date"
